@@ -6,6 +6,7 @@
   <meta name="theme-color" content="#effcfa">
   <title>Carry Chart | Medical summary for travelers</title>
   <script src="https://cdn.jsdelivr.net/npm/fhirclient@3.0.1/bundle/fhir-client.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
   <style>
     :root {
       --ink: #10272d;
@@ -64,7 +65,7 @@
       background: var(--brand);
       color: var(--ink);
     }
-    .cover-inner { position: relative; width: 100%; max-width: 64rem; margin: 0 auto; padding: 2.5rem 1.5rem; }
+    .cover-inner { position: relative; width: 100%; max-width: 64rem; margin: 0 auto; padding: 2.5rem 1.5rem; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2.5rem; }
     .cover-art { position: absolute; right: -7rem; top: 50%; width: 34rem; transform: translateY(-50%) rotate(-12deg); color: var(--brand-soft); }
     .cover .mark { width: 4rem; color: var(--link); }
     .cover h1 { margin-top: 1rem; font-size: clamp(2.75rem, 11vw, 5rem); letter-spacing: -0.03em; line-height: 1; }
@@ -76,6 +77,10 @@
     .cover a:not(.button) { color: var(--ink); padding: 0.6rem 0; }
     .cover .note { margin-top: 1.75rem; max-width: 27rem; font-size: 1rem; }
     @media (max-width: 48rem) { .cover-art { right: -9rem; top: auto; bottom: -9rem; width: 22rem; transform: rotate(-12deg); } }
+
+    .qr-card { padding: 1.25rem; background: #ffffff; border: 1px solid #a5ddd6; border-radius: 0.75rem; text-align: center; }
+    .qr-card #qr { width: 200px; height: 200px; margin: 0 auto 0.75rem; }
+    .qr-card p { max-width: 200px; font-weight: 600; line-height: 1.35; }
 
     /* Summary */
     .bar { background: var(--brand); color: var(--ink); border-bottom: 1px solid #a5ddd6; }
@@ -89,6 +94,12 @@
     .person h1 { font-size: 1.75rem; margin-bottom: 0.75rem; }
     .facts { display: grid; grid-template-columns: auto 1fr; gap: 0.2rem 1rem; }
     .facts dd { font-weight: 600; }
+    #share:disabled { background: #e3ebec; border-color: var(--line); color: var(--muted); cursor: default; }
+    section > p + p, #share-result p { margin-top: 0.6rem; }
+    #share-qr { width: 300px; max-width: 100%; margin-top: 0.75rem; padding: 10px; background: #ffffff; }
+    .passcode { font-size: 2.25rem; font-weight: 700; letter-spacing: 0.18em; line-height: 1.2; }
+    button.stop { border-color: var(--alert); color: var(--alert); }
+    #share-qr img, #share-qr canvas { max-width: 100%; height: auto; }
     .alert { border: 2px solid var(--alert); background: var(--alert-soft); }
     .alert > h2 { color: var(--alert); }
     .card > p + ul:not(:empty) { margin-top: 0.75rem; }
@@ -97,6 +108,13 @@
     .alert .list li { border-color: #e5b9b6; }
     .list h3 { font-size: 1.0625rem; }
     .list p { font-size: 1rem; }
+    .list .with-date { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 1rem; }
+    .list .with-date p { color: var(--muted); }
+    #conditions li, #other-conditions li { padding: 0.45rem 0; }
+    #other-conditions h3 { font-weight: 400; }
+    details { margin-top: 0.75rem; border-top: 1px solid var(--line); }
+    summary { padding: 0.6rem 0; color: var(--link); font-weight: 600; cursor: pointer; }
+    #conditions-note { margin-bottom: 0.75rem; font-size: 1rem; }
     .result { display: grid; grid-template-columns: 1fr auto; column-gap: 1rem; padding: 0.6rem 0; border-top: 1px solid var(--line); }
     .result dt { color: var(--ink); font-weight: 600; }
     .result .value { text-align: right; font-weight: 600; }
@@ -142,20 +160,26 @@
     <section id="cover" class="cover" aria-labelledby="app-name">
       <svg class="cover-art" viewBox="0 0 48 48" aria-hidden="true"><use href="#logo"/></svg>
       <div class="cover-inner">
-        <svg class="mark" viewBox="0 0 48 48" aria-hidden="true"><use href="#logo"/></svg>
-        <h1 id="app-name">Carry Chart</h1>
-        <p class="tagline">Your medical summary for travel. Show it to a doctor anywhere.</p>
-        <ul>
-          <li>Allergies</li>
-          <li>Health conditions</li>
-          <li>Current prescriptions</li>
-          <li>Vaccinations</li>
-        </ul>
-        <div class="actions">
-          <a class="button" href="./launch.html">Sign in</a>
-          <a href="./health.html">Health check</a>
+        <div>
+          <svg class="mark" viewBox="0 0 48 48" aria-hidden="true"><use href="#logo"/></svg>
+          <h1 id="app-name">Carry Chart</h1>
+          <p class="tagline">Your medical summary for travel. Show it to a doctor anywhere.</p>
+          <ul>
+            <li>Allergies</li>
+            <li>Health conditions</li>
+            <li>Current prescriptions</li>
+            <li>Vaccinations</li>
+          </ul>
+          <div class="actions">
+            <a class="button" href="./launch.html">Sign in</a>
+            <a href="./health.html">Health check</a>
+          </div>
+          <p class="note">Demo app. It uses made-up patients from the SMART sandbox, not real medical records.</p>
         </div>
-        <p class="note">Demo app. It uses made-up patients from the SMART sandbox, not real medical records.</p>
+        <div id="qr-card" class="qr-card" hidden>
+          <div id="qr" role="img" aria-label="QR code that opens the Carry Chart sign-in page"></div>
+          <p>Scan to sign in on your phone</p>
+        </div>
       </div>
     </section>
 
@@ -179,6 +203,22 @@
           </dl>
         </section>
 
+        <section class="card no-print" aria-labelledby="share-heading">
+          <h2 id="share-heading">Share with a doctor</h2>
+          <p>Make a QR code that a doctor can scan to open this summary. No forms to fill in.</p>
+          <p class="muted">Demo only: an encrypted copy goes to a public test server. Do not use it for real medical records.</p>
+          <p><button id="share" class="main" type="button" disabled>Create QR code</button></p>
+          <p id="share-status" role="status"></p>
+          <div id="share-result" hidden>
+            <div id="share-qr" role="img" aria-label="QR code that opens this health summary"></div>
+            <p>The doctor scans this code, then types your passcode.</p>
+            <p><button id="passcode-toggle" type="button" aria-expanded="false" aria-controls="passcode">Show passcode</button></p>
+            <p id="passcode" class="passcode" hidden></p>
+            <p><a id="share-link" target="_blank" rel="noopener noreferrer">Open the shared summary</a></p>
+            <p><button id="share-stop" class="stop" type="button">Stop sharing</button></p>
+          </div>
+        </section>
+
         <section id="allergies-card" class="card" aria-labelledby="allergies-heading">
           <h2 id="allergies-heading">Allergies</h2>
           <p id="allergies-message" role="status"></p>
@@ -187,8 +227,13 @@
 
         <section class="card" aria-labelledby="conditions-heading">
           <h2 id="conditions-heading">Health conditions</h2>
+          <p id="conditions-note" class="muted" hidden></p>
           <p id="conditions-message" role="status"></p>
           <ul id="conditions" class="list"></ul>
+          <details id="other-conditions-box" hidden>
+            <summary id="other-conditions-title"></summary>
+            <ul id="other-conditions" class="list"></ul>
+          </details>
         </section>
 
         <section class="card" aria-labelledby="medications-heading">
@@ -211,7 +256,7 @@
 
         <div id="print-row" class="print-row no-print" hidden>
           <button id="print" class="main" type="button">Print or save as PDF</button>
-          <p class="muted">Keep a copy with you in case you have no internet.</p>
+          <p class="muted">Keep a printed copy with your passport for emergencies, when you may not be able to use your phone.</p>
         </div>
         <p id="prepared" class="muted"></p>
       </div>
@@ -224,6 +269,13 @@
     // The LOINC codes this page asks for. LOINC is the standard code list for
     // measurements and lab tests.
     var LOINC = "http://loinc.org";
+    // Short-term illnesses and minor injuries. Old ones go under "Other records".
+    // To move another there, add its name here. LONG_TERM wins over this list, so
+    // "Chronic sinusitis" stays in the main list.
+    var SHORT_TERM = /\b(sepsis|septic shock|septicemia|bacteremia|pneumonia|influenza|covid-19|common cold|sore throat|acute (viral |bacterial )?(pharyngitis|bronchitis|sinusitis|tonsillitis|cystitis|gastroenteritis)|viral sinusitis|otitis media|acute respiratory (failure|distress syndrome)|sprain|laceration|contusion)\b|^(fever|cough)\b/i;
+    var LONG_TERM = /chronic|recurrent|history of|sequela|post-|long covid/i;
+    var RECENT_MONTHS = 6; // an illness that started within this time stays in the main list
+
     var CODES = {
       bloodType: "882-1", // ABO and Rh together, such as "O positive"
       bloodAbo: "883-9",  // only the letter: A, B, AB or O
@@ -236,11 +288,49 @@
       ldl: "13457-7"
     };
 
+    // What the "Share with a doctor" button sends: the same records the page shows.
+    var shared = { patient: null, allergies: [], conditions: [], medications: [], vaccinations: [], observations: [] };
+    var somethingFailed = false;
+
     // ---------- Page flow ----------
 
     document.getElementById("sign-out").addEventListener("click", signOut);
+    document.getElementById("share").addEventListener("click", shareSummary);
+    document.getElementById("share-stop").addEventListener("click", stopSharing);
+    document.getElementById("passcode-toggle").addEventListener("click", function () {
+      showPasscode(document.getElementById("passcode").hidden);
+    });
+    setInterval(checkShareExpired, 10000);
     document.getElementById("print").addEventListener("click", function () { window.print(); });
+    // A closed "Other records" list would be missing on paper, so open it to print.
+    var wasOpen = false;
+    window.addEventListener("beforeprint", function () {
+      var box = document.getElementById("other-conditions-box");
+      wasOpen = box.open;
+      box.open = true;
+    });
+    window.addEventListener("afterprint", function () {
+      document.getElementById("other-conditions-box").open = wasOpen;
+    });
+    drawSignInCode();
     start();
+
+    // Requests: nothing. The QR code is drawn in the browser.
+    // Reads: this page's own address, to work out the address of launch.html. The
+    //   code holds only that address, never patient data.
+    // You should see: a QR code on the cover. Scanning it starts sign-in on the
+    //   phone. If the QR library does not load, the box stays hidden and the
+    //   Sign in button still works.
+    function drawSignInCode() {
+      if (typeof QRCode === "undefined") return;
+      new QRCode(document.getElementById("qr"), {
+        text: new URL("launch.html", location.href).href,
+        width: 200,
+        height: 200,
+        correctLevel: QRCode.CorrectLevel.M
+      });
+      document.getElementById("qr-card").hidden = false;
+    }
 
     // Requests: nothing itself. It finishes the sign-in that launch.html began.
     // Reads: the "code", "state" or "error" the sandbox adds to the URL.
@@ -274,6 +364,7 @@
     //   button waits for all of them, so nobody prints a half-loaded page.
     function loadSummary(client) {
       return client.patient.read().then(function (patient) {
+        shared.patient = patient;
         showIdentity(patient);
         showView("summary");
         return Promise.all([
@@ -287,6 +378,10 @@
             "Prepared by Carry Chart on " + formatDate(today()) + " from SMART sandbox test data. "
             + "Not checked by a clinician. Confirm with the patient before treatment.";
           document.getElementById("print-row").hidden = false;
+          // A doctor must not receive a summary with a missing section.
+          if (somethingFailed) showShareStatus("Sharing is off because part of the record did not load. Reload to try again.");
+          else document.getElementById("share").disabled = false;
+          restoreShare(client.patient.id);
         });
       }, function (error) {
         console.error(error);
@@ -323,6 +418,7 @@
           return !["inactive", "resolved"].includes(firstCode(item.clinicalStatus))
             && !["refuted", "entered-in-error"].includes(firstCode(item.verificationStatus));
         });
+        shared.allergies = current;
         if (!current.length) {
           showMessage("allergies", "No allergies recorded. This does not mean there are none. Ask the patient.");
           return;
@@ -344,6 +440,7 @@
         document.getElementById("allergies-card").classList.toggle("alert", realAllergy);
       }).catch(function (error) {
         console.error(error);
+        somethingFailed = true;
         showMessage("allergies", "Allergies could not be loaded. Do not assume there are none. Ask the patient, or reload to try again.");
       });
     }
@@ -351,43 +448,79 @@
     // Requests: Condition.
     // Reads: clinicalStatus and verificationStatus to leave out conditions that
     //   are over, ruled out or entered by mistake. Then code and onsetDateTime.
-    // You should see: each condition once, with the date it started. Sandbox
-    //   records also list life facts, such as "Full-time employment (finding)".
-    //   Those are kept, but go last.
+    // You should see: a note with the 6-month rule, then lasting conditions and
+    //   recent illnesses, one per line. "Other records", which you can open, holds
+    //   old short-term illnesses, such as sepsis, then entries marked "finding" or
+    //   "situation", such as "Full-time employment".
     function loadConditions(client) {
       showMessage("conditions", "Loading…");
       return search(client, "Condition").then(function (items) {
         var seen = {};
-        function isFinding(item) { return /\((finding|situation)\)$/i.test(codeText(item.code)); }
         var current = items.filter(function (item) {
           return !["inactive", "resolved"].includes(firstCode(item.clinicalStatus))
             && !["refuted", "entered-in-error"].includes(firstCode(item.verificationStatus));
         }).sort(function (a, b) {
-          return isFinding(a) - isFinding(b)
-            || (Date.parse(b.onsetDateTime) || 0) - (Date.parse(a.onsetDateTime) || 0);
+          return (Date.parse(b.onsetDateTime) || 0) - (Date.parse(a.onsetDateTime) || 0);
         }).filter(function (item) {
           var name = codeText(item.code);
           if (name && seen[name]) return false;
           seen[name] = true;
           return true;
         });
-        if (!current.length) {
-          showMessage("conditions", "No current conditions recorded. This does not mean there are none. Ask the patient.");
-          return;
-        }
-        showMessage("conditions", "");
-        current.forEach(function (item) {
-          var date = formatDate(item.onsetDateTime);
-          addItem("conditions", codeText(item.code) || "Condition with no name recorded", [
-            firstCode(item.clinicalStatus) === "remission" ? "In remission" : "",
-            ["unconfirmed", "provisional", "differential"].includes(firstCode(item.verificationStatus)) ? "Not confirmed" : "",
-            date ? "Since " + date : ""
-          ]);
-        });
+
+        var main = current.filter(function (item) { return !isFinding(item) && !isOldShortTerm(item); });
+        var others = current.filter(isOldShortTerm).concat(current.filter(function (item) {
+          return isFinding(item) && !isOldShortTerm(item);
+        }));
+
+        shared.conditions = main.concat(others);
+        showMessage("conditions", main.length ? ""
+          : "No lasting or recent conditions recorded. This does not mean there are none. Ask the patient.");
+        main.forEach(function (item) { addCondition("conditions", item); });
+        others.forEach(function (item) { addCondition("other-conditions", item); });
+        document.getElementById("other-conditions-title").textContent = "Other records (" + others.length + ")";
+        document.getElementById("other-conditions-box").hidden = !others.length;
+
+        var note = document.getElementById("conditions-note");
+        note.textContent = "For clinicians: this list shows long-term conditions and any illness from the last "
+          + RECENT_MONTHS + " months. Short-term illnesses that started earlier are under \u201cOther records\u201d below.";
+        note.hidden = !others.length;
       }).catch(function (error) {
         console.error(error);
+        somethingFailed = true;
         showMessage("conditions", "Conditions could not be loaded. Do not assume there are none. Ask the patient, or reload to try again.");
       });
+    }
+
+    // Requests: nothing.
+    // Reads: the ending that SNOMED, a medical word list, adds to each name.
+    // You should see: nothing. It decides what goes under "Other records".
+    function isFinding(item) {
+      return /\((finding|situation)\)$/i.test(codeText(item.code));
+    }
+
+    // Requests: nothing.
+    // Reads: the condition's name and onsetDateTime. A recent illness, or one with
+    //   no date, stays in the main list, because the patient may still be ill.
+    // You should see: nothing. It decides what goes under "Other records".
+    function isOldShortTerm(item) {
+      var name = codeText(item.code);
+      var cutoff = new Date();
+      cutoff.setMonth(cutoff.getMonth() - RECENT_MONTHS);
+      return SHORT_TERM.test(name) && !LONG_TERM.test(name) && Date.parse(item.onsetDateTime) < cutoff.getTime();
+    }
+
+    // Requests: nothing.
+    // Reads: code, onsetDateTime and the two status fields on one Condition.
+    // You should see: one line, such as "Diabetes" and "Since January 2015".
+    function addCondition(section, item) {
+      var name = codeText(item.code).replace(/ \((disorder|finding|situation)\)$/i, "");
+      var date = formatDate((item.onsetDateTime || "").slice(0, 7));
+      addItem(section, name || "Condition with no name recorded", [
+        firstCode(item.clinicalStatus) === "remission" ? "In remission" : "",
+        ["unconfirmed", "provisional", "differential"].includes(firstCode(item.verificationStatus)) ? "Not confirmed" : "",
+        date ? "Since " + date : ""
+      ], "with-date");
     }
 
     // Requests: MedicationRequest with status "active".
@@ -411,6 +544,7 @@
           seen[key] = true;
           return true;
         });
+        shared.medications = current;
         if (!current.length) {
           showMessage("medications", "No current prescriptions recorded. Ask the patient what they take.");
           return;
@@ -425,6 +559,7 @@
         });
       }).catch(function (error) {
         console.error(error);
+        somethingFailed = true;
         showMessage("medications", "Prescriptions could not be loaded. Ask the patient what they take, or reload to try again.");
       });
     }
@@ -437,7 +572,8 @@
       showMessage("vaccinations", "Loading…");
       return search(client, "Immunization").then(function (items) {
         var groups = {};
-        items.filter(function (item) { return item.status === "completed"; })
+        shared.vaccinations = items.filter(function (item) { return item.status === "completed"; });
+        shared.vaccinations
           .sort(function (a, b) {
             return (Date.parse(b.occurrenceDateTime) || 0) - (Date.parse(a.occurrenceDateTime) || 0);
           })
@@ -453,6 +589,7 @@
         });
       }).catch(function (error) {
         console.error(error);
+        somethingFailed = true;
         showMessage("vaccinations", "Vaccinations could not be loaded. Reload to try again.");
       });
     }
@@ -472,6 +609,7 @@
         showResults(observations);
       }).catch(function (error) {
         console.error(error);
+        somethingFailed = true;
         showMessage("results", "Results could not be loaded. Reload to try again.");
       });
     }
@@ -489,12 +627,13 @@
       var both = newest(CODES.bloodType);
       var abo = newest(CODES.bloodAbo);
       var rh = newest(CODES.bloodRh);
-      if (both) return { label: "Blood type", value: words(both), date: recordedAt(both) };
+      if (both) return { label: "Blood type", value: words(both), date: recordedAt(both), from: [both] };
       if (!abo) return null;
       return {
         label: "Blood type",
         value: words(abo) + ", Rh " + (rh ? words(rh) : "not recorded"),
-        date: recordedAt(abo)
+        date: recordedAt(abo),
+        from: rh ? [abo, rh] : [abo]
       };
     }
 
@@ -537,7 +676,8 @@
       return {
         label: label,
         value: newest ? formatQuantity(newest.valueQuantity) : "",
-        date: newest ? recordedAt(newest) : ""
+        date: newest ? recordedAt(newest) : "",
+        from: newest ? [newest] : []
       };
     }
 
@@ -575,8 +715,323 @@
         value: complete
           ? (formatNumber(top) + "/" + formatNumber(bottom) + " " + formatUnit(top)).trim()
           : "",
-        date: date
+        date: date,
+        from: panel ? [panel] : (systolic ? [systolic, diastolic] : [])
       };
+    }
+
+    // ---------- Share with a doctor ("Kill the Clipboard") ----------
+
+    // The public demo server that holds the encrypted file, and the public web
+    // page that opens it. Both are for test data only.
+    var SHARE_SERVER = "https://api.vaxx.link/api/shl";
+    var SHARE_VIEWER = "https://viewer.tcpdev.org/shlink.html#";
+    var SHARE_MINUTES = 60;
+
+    // The code in use now: its link, passcode, end time, and the token that can
+    // cancel it. It is null when nothing is shared.
+    var activeShare = null;
+
+    // Requests: nothing itself. It cancels any earlier code, then makes a new one.
+    // Reads: the records already on this page.
+    // You should see: "Creating…", then a QR code with a new passcode, or a plain error.
+    function shareSummary() {
+      var button = document.getElementById("share");
+      button.disabled = true;
+      showShareStatus("Creating a secure code…");
+      (activeShare ? cancelShare() : Promise.resolve()).then(createHealthLink).then(function (share) {
+        activeShare = share;
+        saveShare();
+        drawShare();
+      }).catch(function (error) {
+        console.error(error);
+        showShareStatus("A new code could not be created. "
+          + (activeShare ? "The code below still works. " : "")
+          + "Check your internet connection and try again, or print the summary instead.");
+      }).then(function () { button.disabled = false; });
+    }
+
+    // Requests: a DELETE to the demo server. It ends the link before its hour is up.
+    // Reads: the token saved when the code was made.
+    // You should see: the QR code and passcode disappear.
+    function cancelShare() {
+      return fetch(SHARE_SERVER + "/" + encodeURIComponent(activeShare.id), {
+        method: "DELETE",
+        headers: { authorization: "Bearer " + activeShare.token }
+      }).then(function (response) {
+        if (!response.ok) throw new Error("Cancelling the link failed: " + response.status);
+        clearShare();
+      });
+    }
+
+    // Requests: nothing itself. It runs cancelShare when you press "Stop sharing".
+    // Reads: the end time of the code.
+    // You should see: "Sharing has stopped", or a warning that the code still works.
+    function stopSharing() {
+      var button = document.getElementById("share-stop");
+      button.disabled = true;
+      cancelShare().then(function () {
+        showShareStatus("Sharing has stopped. The code no longer works.");
+      }).catch(function (error) {
+        console.error(error);
+        showShareStatus("Sharing could not be stopped, so the code still works until "
+          + shareEndTime() + ". Check your internet connection and try again.");
+      }).then(function () { button.disabled = false; });
+    }
+
+    // Requests: nothing.
+    // Reads: activeShare.
+    // You should see: the QR code, its end time, and the passcode still hidden, so
+    //   a photo of the QR code alone does not open the summary.
+    function drawShare() {
+      var holder = document.getElementById("share-qr");
+      holder.textContent = "";
+      new QRCode(holder, { text: activeShare.url, width: 280, height: 280, correctLevel: QRCode.CorrectLevel.L });
+      document.getElementById("share-link").href = activeShare.url;
+      document.getElementById("passcode").textContent = activeShare.passcode;
+      showPasscode(false);
+      document.getElementById("share-result").hidden = false;
+      document.getElementById("share").textContent = "Create a new code";
+      showShareStatus("Ready to scan. This code stops working at " + shareEndTime() + ".");
+    }
+
+    // Requests: nothing.
+    // Reads: true to show the passcode, false to hide it.
+    // You should see: six digits, or only the "Show passcode" button.
+    function showPasscode(visible) {
+      document.getElementById("passcode").hidden = !visible;
+      var toggle = document.getElementById("passcode-toggle");
+      toggle.textContent = visible ? "Hide passcode" : "Show passcode";
+      toggle.setAttribute("aria-expanded", String(visible));
+    }
+
+    // Requests: nothing.
+    // Reads: nothing. It forgets the current code.
+    // You should see: only the "Create QR code" button.
+    function clearShare() {
+      activeShare = null;
+      saveShare();
+      document.getElementById("share-result").hidden = true;
+      document.getElementById("share-qr").textContent = "";
+      document.getElementById("passcode").textContent = "";
+      document.getElementById("share-link").removeAttribute("href");
+      document.getElementById("share").textContent = "Create QR code";
+    }
+
+    // Requests: nothing. It runs every 10 seconds.
+    // Reads: the end time of the code and this device's clock.
+    // You should see: after one hour, the code disappears and a message says so.
+    function checkShareExpired() {
+      if (!activeShare || Date.now() < activeShare.exp * 1000) return;
+      clearShare();
+      showShareStatus("The code has expired. Create a new one when you need it.");
+    }
+
+    // Requests: nothing.
+    // Reads: the end time of the code.
+    // You should see: a time such as "3:45 PM".
+    function shareEndTime() {
+      return new Date(activeShare.exp * 1000).toLocaleTimeString("en-US", { timeStyle: "short" });
+    }
+
+    // Requests: nothing. The code is kept in this browser tab only, like the
+    //   sign-in, so you can still stop sharing after you reload the page.
+    // Reads: activeShare.
+    // You should see: nothing by itself.
+    function saveShare() {
+      try {
+        if (activeShare) sessionStorage.setItem("carry-chart-share", JSON.stringify(activeShare));
+        else sessionStorage.removeItem("carry-chart-share");
+      } catch (error) { console.error(error); }
+    }
+
+    // Requests: nothing.
+    // Reads: the code saved in this tab, only if it belongs to the same patient.
+    // You should see: the same QR code after a reload, if it has not expired.
+    function restoreShare(patientId) {
+      try { activeShare = JSON.parse(sessionStorage.getItem("carry-chart-share")); } catch (error) { activeShare = null; }
+      if (!activeShare) return;
+      if (activeShare.patientId !== patientId) clearShare();
+      else if (Date.now() >= activeShare.exp * 1000) checkShareExpired();
+      else drawShare();
+    }
+
+    // Requests: two POSTs to the demo server: one for an empty link, one for the
+    //   encrypted file. Nothing is sent to the FHIR server, which stays read-only.
+    // Reads: "id" and "managementToken" in the server's reply.
+    // You should see: nothing yet. It returns a SMART Health Link. The key that
+    //   unlocks the file is only inside the QR code, so the server cannot read it.
+    //   The server gets the passcode, and asks for it before it hands out the file.
+    //   https://hl7.org/fhir/uv/smart-health-cards-and-links/links-specification.html
+    async function createHealthLink() {
+      var jose = await import("https://cdn.jsdelivr.net/npm/jose@4.15.5/+esm");
+      var exp = Math.floor(Date.now() / 1000) + SHARE_MINUTES * 60;
+      var passcode = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, "0");
+
+      var key = crypto.getRandomValues(new Uint8Array(32));
+      var file = await new jose.CompactEncrypt(new TextEncoder().encode(JSON.stringify(buildSummaryDocument())))
+        .setProtectedHeader({ alg: "dir", enc: "A256GCM", cty: "application/fhir+json" })
+        .encrypt(key);
+
+      var created = await fetch(SHARE_SERVER, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ exp: exp, passcode: passcode })
+      });
+      if (!created.ok) throw new Error("Creating the link failed: " + created.status);
+      var link = await created.json();
+
+      var uploaded = await fetch(SHARE_SERVER + "/" + encodeURIComponent(link.id) + "/file", {
+        method: "POST",
+        headers: { "content-type": "application/fhir+json", authorization: "Bearer " + link.managementToken },
+        body: file
+      });
+      if (!uploaded.ok) throw new Error("Uploading the file failed: " + uploaded.status);
+
+      var payload = {
+        url: SHARE_SERVER + "/" + link.id,
+        key: base64url(key),
+        exp: exp,
+        flag: "P", // tells the viewer to ask for the passcode
+        label: "Carry Chart travel summary",
+        v: 1
+      };
+      return {
+        url: SHARE_VIEWER + "shlink:/" + base64url(new TextEncoder().encode(JSON.stringify(payload))),
+        id: link.id,
+        token: link.managementToken,
+        passcode: passcode,
+        exp: exp,
+        patientId: shared.patient.id
+      };
+    }
+
+    // Requests: nothing.
+    // Reads: the records on this page. It copies only the fields a doctor needs,
+    //   so home address, phone and ID numbers are never shared.
+    // You should see: nothing. It returns one FHIR document in the layout of an
+    //   International Patient Summary (IPS): https://hl7.org/fhir/uv/ips/
+    function buildSummaryDocument() {
+      var now = new Date().toISOString();
+      var entries = [];
+
+      function add(resource) {
+        resource.id = crypto.randomUUID();
+        var fullUrl = "urn:uuid:" + resource.id;
+        entries.push({ fullUrl: fullUrl, resource: resource });
+        return { reference: fullUrl };
+      }
+      function copy(resource, fields, patientField) {
+        var result = { resourceType: resource.resourceType };
+        fields.forEach(function (field) {
+          if (resource[field] !== undefined) result[field] = resource[field];
+        });
+        if (patientField) result[patientField] = patient;
+        return add(result);
+      }
+      function section(title, code, references, lines) {
+        var result = {
+          title: title,
+          code: { coding: [{ system: LOINC, code: code, display: title }] },
+          text: narrative(lines)
+        };
+        if (references.length) {
+          result.entry = references;
+        } else {
+          result.emptyReason = {
+            coding: [{ system: "http://terminology.hl7.org/CodeSystem/list-empty-reason", code: "unavailable", display: "Unavailable" }]
+          };
+        }
+        return result;
+      }
+
+      var composition = { resourceType: "Composition" };
+      add(composition); // a FHIR document must start with its Composition
+      var patient = copy(shared.patient, ["name", "gender", "birthDate"]);
+      var app = add({ resourceType: "Device", deviceName: [{ name: "Carry Chart", type: "user-friendly-name" }] });
+
+      var allergies = shared.allergies.map(function (item) {
+        return copy(item, ["clinicalStatus", "verificationStatus", "type", "category", "criticality", "code", "onsetDateTime", "reaction"], "patient");
+      });
+      var conditions = shared.conditions.map(function (item) {
+        return copy(item, ["clinicalStatus", "verificationStatus", "category", "severity", "code", "onsetDateTime"], "subject");
+      });
+      var medications = shared.medications.map(function (item) {
+        // The medicine is written in by name, because a link to another record
+        // on the sandbox would not open for the doctor.
+        var named = Object.assign({}, item, {
+          medicationCodeableConcept: item.medicationCodeableConcept || { text: medicationName(item) || "Name not recorded" }
+        });
+        return copy(named, ["status", "intent", "medicationCodeableConcept", "authoredOn", "dosageInstruction"], "subject");
+      });
+      var vaccinations = shared.vaccinations.map(function (item) {
+        return copy(item, ["status", "vaccineCode", "occurrenceDateTime", "occurrenceString"], "patient");
+      });
+      var observations = shared.observations.map(function (item) {
+        return copy(item, ["status", "category", "code", "effectiveDateTime", "issued", "valueQuantity", "valueCodeableConcept", "valueString", "component", "dataAbsentReason"], "subject");
+      });
+
+      Object.assign(composition, {
+        status: "final",
+        type: { coding: [{ system: LOINC, code: "60591-5", display: "Patient summary Document" }] },
+        subject: patient,
+        date: now,
+        author: [app],
+        title: "Travel health summary",
+        section: [
+          section("Allergies and intolerances", "48765-2", allergies, sectionLines("allergies")),
+          section("Problem list", "11450-4", conditions,
+            sectionLines("conditions").concat(document.getElementById("other-conditions").children.length ? ["Other records:"] : [], sectionLines("other-conditions"))),
+          section("Medication summary", "10160-0", medications, sectionLines("medications")),
+          section("Immunizations", "11369-6", vaccinations, sectionLines("vaccinations")),
+          section("Results", "30954-2", observations, sectionLines("results"))
+        ]
+      });
+
+      return {
+        resourceType: "Bundle",
+        identifier: { system: "urn:ietf:rfc:3986", value: "urn:uuid:" + crypto.randomUUID() },
+        type: "document",
+        timestamp: now,
+        entry: entries
+      };
+    }
+
+    // Requests: nothing.
+    // Reads: one section of this page, message first, then each entry.
+    // You should see: nothing. The doctor gets the same words you see here.
+    function sectionLines(section) {
+      var message = document.getElementById(section + "-message");
+      var rows = Array.from(document.getElementById(section).children).map(function (row) {
+        return Array.from(row.children).map(function (part) { return part.textContent; }).join(" \u2013 ");
+      });
+      return (message && message.textContent ? [message.textContent] : []).concat(rows);
+    }
+
+    // Requests: nothing.
+    // Reads: lines of text. It replaces <, > and & so they stay plain text.
+    // You should see: nothing. FHIR calls this the readable "narrative".
+    function narrative(lines) {
+      return {
+        status: "additional",
+        div: '<div xmlns="http://www.w3.org/1999/xhtml">' + lines.map(function (line) {
+          return "<p>" + line.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") + "</p>";
+        }).join("") + "</div>"
+      };
+    }
+
+    // Requests: nothing.
+    // Reads: raw bytes.
+    // You should see: nothing. It writes them in letters that are safe in a link.
+    function base64url(bytes) {
+      return btoa(String.fromCharCode.apply(null, bytes)).replace(/=+$/, "").replace(/\+/g, "-").replace(/\//g, "_");
+    }
+
+    // Requests: nothing.
+    // Reads: the message it is given.
+    // You should see: one sentence under the "Create QR code" button.
+    function showShareStatus(message) {
+      document.getElementById("share-status").textContent = message;
     }
 
     // ---------- Drawing the page ----------
@@ -615,6 +1070,7 @@
         simpleResult("LDL", observations, CODES.ldl),
         bloodTypeResult(observations)
       ].filter(Boolean);
+      shared.observations = rows.flatMap(function (row) { return row.from; });
       if (!rows.some(function (row) { return row.value || row.date; })) {
         showMessage("results", "This sandbox patient has no matching observations.");
         return;
@@ -634,8 +1090,9 @@
     // Requests: nothing.
     // Reads: a section name, a title and some lines of detail. Empty lines are skipped.
     // You should see: one more entry in that section's list.
-    function addItem(section, title, details) {
+    function addItem(section, title, details, className) {
       var item = document.createElement("li");
+      if (className) item.className = className;
       addText(item, "h3", title);
       details.filter(Boolean).forEach(function (line) { addText(item, "p", line); });
       document.getElementById(section).appendChild(item);
@@ -817,11 +1274,16 @@
     }
 
     // Requests: nothing.
-    // Reads: nothing. It clears the sign-in saved in this browser tab.
+    // Reads: nothing. It stops any sharing, then clears the sign-in saved in this
+    //   browser tab. If the network fails, the code still ends within the hour.
     // You should see: the Carry Chart cover with the Sign in button.
     function signOut() {
-      sessionStorage.clear();
-      location.href = "./";
+      var wait = new Promise(function (resolve) { setTimeout(resolve, 3000); });
+      var cancelled = activeShare ? cancelShare().catch(function (error) { console.error(error); }) : null;
+      Promise.race([cancelled, wait]).then(function () {
+        sessionStorage.clear();
+        location.href = "./";
+      });
     }
   </script>
 </body>
