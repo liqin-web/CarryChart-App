@@ -224,6 +224,5 @@ The other QR code, on the cover page, only opens the sign-in page. It shares no 
 | `index.html` | Cover page, summary and sharing. Also the page the sandbox returns to. |
 | `launch.html` | Starts sign-in |
 | `health.html` | Checks that the site is online |
-| `launch/`, `prompts/` | From the starter app. Not used by Carry Chart. |
 
 The site is plain HTML, CSS and JavaScript on GitHub Pages, with no build step. It also loads [qrcodejs](https://github.com/davidshimjs/qrcodejs) for QR codes and [jose](https://github.com/panva/jose) for encryption.
