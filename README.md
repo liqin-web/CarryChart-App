@@ -156,7 +156,7 @@ The sandbox accepts any public client ID. For a real health system, the app woul
 - A refill usually does not update the original prescription, and a stopped medicine may still be listed as active.
 - FHIR records often do not say whether an illness is short-term. The app uses a list of illness names, so some may be sorted wrongly. They stay in the main list or under "Other records", never hidden.
 - Only one LDL code is requested. A result stored under another code, such as `18262-6`, shows as "Not recorded".
-- The summary has not been checked by a clinician, and the page says so.
+- The app selects and sorts the information automatically. No clinician reviews the summary before it is shared, and a note at the bottom of the page says so.
 
 ## Requirement 5: Responsible development
 
