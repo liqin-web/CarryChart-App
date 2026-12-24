@@ -41,7 +41,7 @@ This is a demo, not a medical device. Do not use it with real medical records.
 
 ## Requirement 1: Working app and clear purpose
 
-**Purpose.** The idea came from my own experience of needing medical care while traveling. The doctor could not see my past records, so I had to recall many details of my medical background myself. It was hectic and slow, and I even got some of it wrong. Carry Chart helps people quickly give a doctor in another city or country their important medical information.
+**Purpose.** When people need medical care away from home, the treating doctor often cannot see their health record. The patient has to rely on memory, which is slow and prone to error, especially during illness. Carry Chart retrieves key information from the patient's existing FHIR record, organizes it on one page, and lets the patient share it with the doctor through a passcode-protected QR code.
 
 **Intended user.** A patient who needs care away from home. The reader of the summary is a doctor who has never met them.
 
