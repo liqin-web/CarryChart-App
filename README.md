@@ -1,4 +1,4 @@
-# Carry Chart
+# Carry Chart App - a Smart patient app
 
 A medical summary for travelers. A patient signs in, sees the key facts from their health record on one page, and can share them with a doctor by QR code.
 
