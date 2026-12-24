@@ -1,6 +1,8 @@
 # Carry Chart App - a Smart patient app
 
-A medical summary for travelers. A patient signs in, sees the key facts from their health record on one page, and can share them with a doctor by QR code.
+Your medical summary for travel. Show it to a doctor anywhere.
+
+Carry Chart is a patient-facing SMART on FHIR app. It turns a patient's existing health record into a one-page summary that a doctor in another city or country can read quickly. The patient can show it on a phone, print it, or share it by QR code.
 
 Built for HL7 Break the Code, Fall 2026.
 
