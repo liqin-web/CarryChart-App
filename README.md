@@ -66,14 +66,6 @@ All requests are FHIR R4 reads for the signed-in patient. The patient ID comes f
 | Immunization | `?patient={id}` | Completed vaccines, grouped by name |
 | Observation | `?patient={id}&code=...` | Newest result for each LOINC code below |
 
-| Observation | LOINC code |
-| --- | --- |
-| Height | `8302-2` |
-| Blood pressure | `85354-9`, with systolic `8480-6` and diastolic `8462-4` |
-| HDL | `2085-9` |
-| LDL | `13457-7` |
-| Blood type, only if recorded | `882-1`, or `883-9` with `10331-7` |
-
 **Relationships**
 
 - Every clinical resource points to the Patient through its `patient` or `subject` field. Searching with the patient ID follows that link.
