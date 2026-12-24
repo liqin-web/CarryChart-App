@@ -290,7 +290,9 @@
 
     // What the "Share with a doctor" button sends: the same records the page shows.
     var shared = { patient: null, allergies: [], conditions: [], medications: [], vaccinations: [], observations: [] };
-    var somethingFailed = false;
+    var NOT_LOADED = "Did not load because of a technical problem. This does not mean there is nothing recorded.";
+    // Sections that did not load, by name. The doctor is told about each one.
+    var notLoaded = {};
 
     // ---------- Page flow ----------
 
@@ -378,9 +380,7 @@
             "Prepared by Carry Chart on " + formatDate(today()) + " from SMART sandbox test data. "
             + "Not checked by a clinician. Confirm with the patient before treatment.";
           document.getElementById("print-row").hidden = false;
-          // A doctor must not receive a summary with a missing section.
-          if (somethingFailed) showShareStatus("Sharing is off because part of the record did not load. Reload to try again.");
-          else document.getElementById("share").disabled = false;
+          prepareSharing();
           restoreShare(client.patient.id);
         });
       }, function (error) {
@@ -388,6 +388,35 @@
         showView("cover");
         showError("We could not open your record.", "Your sign-in may have expired. Please sign in again.");
       });
+    }
+
+    // Requests: nothing.
+    // Reads: the name on the Patient, and the sections that failed.
+    // You should see: the "Create QR code" button turned on. If a section did not
+    //   load, a warning names it. If the record has no patient name, the button
+    //   stays off, because a doctor could not tell whose summary it is.
+    function prepareSharing() {
+      var missing = Object.values(notLoaded);
+      if (formatName(shared.patient) === "Name not recorded") {
+        showShareStatus("This summary cannot be shared. The record has no patient name, so a doctor could not check whose it is.");
+        return;
+      }
+      if (missing.length) {
+        showShareStatus("Did not load: " + missing.join(", ") + ". Reload the page first. "
+          + "If that does not help, you can still share. The doctor will see what is missing.");
+      }
+      document.getElementById("share").disabled = false;
+    }
+
+    // Requests: nothing.
+    // Reads: the section that failed, and its heading.
+    // You should see: "Did not load" in that section. This is different from "none
+    //   recorded", which means the record was read and had nothing in it.
+    function sectionFailed(section, sharedName, heading) {
+      notLoaded[section] = heading;
+      shared[sharedName] = [];
+      document.getElementById(section).textContent = "";
+      showMessage(section, NOT_LOADED + " Ask the patient, or reload to try again.");
     }
 
     // Requests: one kind of FHIR resource for the signed-in patient. It only reads.
@@ -409,8 +438,9 @@
     // Requests: AllergyIntolerance.
     // Reads: clinicalStatus and verificationStatus to leave out allergies that are
     //   over, ruled out or entered by mistake. Then code, reaction and criticality.
-    // You should see: each allergy in a red-bordered box. With none, a reminder
-    //   that "none recorded" is not the same as "no allergies".
+    // You should see: each allergy in a red-bordered box, with a reminder to ask
+    //   about new ones. With none, a reminder that "none recorded" is not the same
+    //   as "no allergies".
     function loadAllergies(client) {
       showMessage("allergies", "Loading…");
       return search(client, "AllergyIntolerance").then(function (items) {
@@ -423,7 +453,7 @@
           showMessage("allergies", "No allergies recorded. This does not mean there are none. Ask the patient.");
           return;
         }
-        showMessage("allergies", "");
+        showMessage("allergies", "Recorded allergies only. Ask the patient about any new or missing ones.");
         current.sort(function (a, b) { return (b.criticality === "high") - (a.criticality === "high"); });
         current.forEach(function (item) {
           var reactions = (item.reaction || []).flatMap(function (reaction) {
@@ -440,8 +470,7 @@
         document.getElementById("allergies-card").classList.toggle("alert", realAllergy);
       }).catch(function (error) {
         console.error(error);
-        somethingFailed = true;
-        showMessage("allergies", "Allergies could not be loaded. Do not assume there are none. Ask the patient, or reload to try again.");
+        sectionFailed("allergies", "allergies", "Allergies");
       });
     }
 
@@ -487,8 +516,7 @@
         note.hidden = !others.length;
       }).catch(function (error) {
         console.error(error);
-        somethingFailed = true;
-        showMessage("conditions", "Conditions could not be loaded. Do not assume there are none. Ask the patient, or reload to try again.");
+        sectionFailed("conditions", "conditions", "Health conditions");
       });
     }
 
@@ -559,8 +587,7 @@
         });
       }).catch(function (error) {
         console.error(error);
-        somethingFailed = true;
-        showMessage("medications", "Prescriptions could not be loaded. Ask the patient what they take, or reload to try again.");
+        sectionFailed("medications", "medications", "Current prescriptions");
       });
     }
 
@@ -589,8 +616,7 @@
         });
       }).catch(function (error) {
         console.error(error);
-        somethingFailed = true;
-        showMessage("vaccinations", "Vaccinations could not be loaded. Reload to try again.");
+        sectionFailed("vaccinations", "vaccinations", "Vaccinations");
       });
     }
 
@@ -609,8 +635,7 @@
         showResults(observations);
       }).catch(function (error) {
         console.error(error);
-        somethingFailed = true;
-        showMessage("results", "Results could not be loaded. Reload to try again.");
+        sectionFailed("results", "observations", "Other results");
       });
     }
 
@@ -733,7 +758,7 @@
     var activeShare = null;
 
     // Requests: nothing itself. It cancels any earlier code, then makes a new one.
-    // Reads: the records already on this page.
+    // Reads: the records already on this page. Sections that did not load are named.
     // You should see: "Creating…", then a QR code with a new passcode, or a plain error.
     function shareSummary() {
       var button = document.getElementById("share");
@@ -914,6 +939,7 @@
     function buildSummaryDocument() {
       var now = new Date().toISOString();
       var entries = [];
+      var missing = Object.values(notLoaded);
 
       function add(resource) {
         resource.id = crypto.randomUUID();
@@ -929,17 +955,18 @@
         if (patientField) result[patientField] = patient;
         return add(result);
       }
-      function section(title, code, references, lines) {
+      function section(title, code, references, lines, failed) {
         var result = {
           title: title,
           code: { coding: [{ system: LOINC, code: code, display: title }] },
-          text: narrative(lines)
+          text: narrative(failed ? [NOT_LOADED + " Ask the patient."] : lines)
         };
         if (references.length) {
           result.entry = references;
         } else {
           result.emptyReason = {
-            coding: [{ system: "http://terminology.hl7.org/CodeSystem/list-empty-reason", code: "unavailable", display: "Unavailable" }]
+            coding: [{ system: "http://terminology.hl7.org/CodeSystem/list-empty-reason", code: "unavailable", display: "Unavailable" }],
+            text: failed ? "Did not load" : "None recorded"
           };
         }
         return result;
@@ -977,14 +1004,17 @@
         subject: patient,
         date: now,
         author: [app],
-        title: "Travel health summary",
+        // The viewer shows this title first, so a missing section is seen at once.
+        title: missing.length
+          ? "INCOMPLETE travel health summary. Did not load: " + missing.join(", ") + ". Ask the patient."
+          : "Travel health summary",
         section: [
-          section("Allergies and intolerances", "48765-2", allergies, sectionLines("allergies")),
+          section("Allergies and intolerances", "48765-2", allergies, sectionLines("allergies"), notLoaded.allergies),
           section("Problem list", "11450-4", conditions,
-            sectionLines("conditions").concat(document.getElementById("other-conditions").children.length ? ["Other records:"] : [], sectionLines("other-conditions"))),
-          section("Medication summary", "10160-0", medications, sectionLines("medications")),
-          section("Immunizations", "11369-6", vaccinations, sectionLines("vaccinations")),
-          section("Results", "30954-2", observations, sectionLines("results"))
+            sectionLines("conditions").concat(document.getElementById("other-conditions").children.length ? ["Other records:"] : [], sectionLines("other-conditions")), notLoaded.conditions),
+          section("Medication summary", "10160-0", medications, sectionLines("medications"), notLoaded.medications),
+          section("Immunizations", "11369-6", vaccinations, sectionLines("vaccinations"), notLoaded.vaccinations),
+          section("Results", "30954-2", observations, sectionLines("results"), notLoaded.results)
         ]
       });
 
