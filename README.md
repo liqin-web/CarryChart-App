@@ -1,4 +1,4 @@
-# Carry Chart App - a Smart patient app
+# Carry Chart App - a SMART patient app
 
 Your medical summary for travel. Show it to a doctor anywhere.
 
